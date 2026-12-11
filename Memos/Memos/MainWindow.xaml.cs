@@ -239,7 +239,7 @@ public sealed partial class MainWindow : Window
         if (!_views.TryGetValue(document, out var active))
         {
             active = new DocumentView(document, ViewModel.Settings);
-            active.LocalFileActivated += async (_, path) => await ViewModel.OpenPathsAsync([path]);
+            active.LocalFileActivated += async (_, path) => await ViewModel.OpenPathsAsync(new[] { path });
             _views[document] = active;
             DocumentHost.Children.Add(active);
         }

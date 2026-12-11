@@ -102,7 +102,7 @@ public class FrontMatterTests
     [Fact]
     public void Front_matter_is_shown_as_its_own_block_and_not_rendered_as_markdown()
     {
-        var analysis = _markdown.Analyze(Source, new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze(Source, new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
         var html = analysis.Html();
 
         Assert.StartsWith("<table class=\"front-matter\">", analysis.Blocks[0].Html);
@@ -117,7 +117,7 @@ public class FrontMatterTests
     [Fact]
     public void Entries_are_available_by_key()
     {
-        var frontMatter = _markdown.Analyze(Source, new MarkdownRenderOptions()).FrontMatter!;
+        var frontMatter = _markdown.Analyze(Source, new MarkdownRenderOptions(), TestContext.Current.CancellationToken).FrontMatter!;
 
         Assert.Equal("Mi documento", frontMatter["TITLE"]);
         Assert.Equal("Ana", frontMatter["author"]);
@@ -127,7 +127,7 @@ public class FrontMatterTests
     [Fact]
     public void Export_leaves_the_block_out()
     {
-        var analysis = _markdown.Analyze(Source, new MarkdownRenderOptions(IncludeFrontMatter: false));
+        var analysis = _markdown.Analyze(Source, new MarkdownRenderOptions(IncludeFrontMatter: false), TestContext.Current.CancellationToken);
 
         Assert.NotNull(analysis.FrontMatter);
         Assert.DoesNotContain("front-matter", analysis.Html());
@@ -137,7 +137,7 @@ public class FrontMatterTests
     [Fact]
     public void Its_content_is_escaped()
     {
-        var html = _markdown.Analyze("---\ntitle: <script>alert(1)</script>\n---\n", new MarkdownRenderOptions()).Html();
+        var html = _markdown.Analyze("---\ntitle: <script>alert(1)</script>\n---\n", new MarkdownRenderOptions(), TestContext.Current.CancellationToken).Html();
 
         Assert.DoesNotContain("<script", html);
         Assert.Contains("&lt;script&gt;", html);
@@ -146,7 +146,7 @@ public class FrontMatterTests
     [Fact]
     public void A_block_that_is_not_a_simple_mapping_is_shown_verbatim()
     {
-        var analysis = _markdown.Analyze("---\n- solo\n- una lista\n---\ntexto", new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze("---\n- solo\n- una lista\n---\ntexto", new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
 
         Assert.StartsWith("<pre class=\"front-matter\">- solo\n- una lista</pre>", analysis.Blocks[0].Html);
         Assert.Empty(analysis.FrontMatter!.Entries);
@@ -155,7 +155,7 @@ public class FrontMatterTests
     [Fact]
     public void Dashes_later_in_the_document_are_still_a_horizontal_rule()
     {
-        var analysis = _markdown.Analyze("texto\n\n---\n\nmás", new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze("texto\n\n---\n\nmás", new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
 
         Assert.Null(analysis.FrontMatter);
         Assert.Contains("<hr />", analysis.Html());
@@ -164,7 +164,7 @@ public class FrontMatterTests
     [Fact]
     public void The_editor_styles_the_block_as_metadata()
     {
-        var runs = _markdown.Analyze(Source, new MarkdownRenderOptions(IncludeSyntaxRuns: true)).Runs;
+        var runs = _markdown.Analyze(Source, new MarkdownRenderOptions(IncludeSyntaxRuns: true), TestContext.Current.CancellationToken).Runs;
 
         Assert.Equal(SyntaxColor.Meta, runs[0].Color);
         Assert.Equal(0, runs[0].Start);
@@ -351,7 +351,7 @@ public class ErrorLogTests
 public class SettingsDefaultsTests
 {
     [Fact]
-    public void New_options_have_safe_defaults_and_round_trip()
+    public async Task New_options_have_safe_defaults_and_round_trip()
     {
         using var temp = new TempDirectory();
         var paths = new AppPaths(temp.File("data"));
@@ -361,7 +361,7 @@ public class SettingsDefaultsTests
             Assert.Equal(SyntaxTheme.Default, first.Current.SyntaxTheme);
             first.Current.ShowInvisibles = true;
             first.Current.SyntaxTheme = SyntaxTheme.Accent;
-            first.FlushAsync().GetAwaiter().GetResult();
+            await first.FlushAsync();
         }
 
         using var second = new JsonSettingsService(paths);

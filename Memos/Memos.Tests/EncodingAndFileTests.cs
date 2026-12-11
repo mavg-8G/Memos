@@ -102,8 +102,8 @@ public class FileServiceTests : IDisposable
         var original = Encoding.UTF8.GetBytes($"uno{separator}dos{separator}{separator}tres{separator}");
         File.WriteAllBytes(path, original);
 
-        var loaded = await _files.LoadAsync(path);
-        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, loaded.LineEnding!.Value);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, loaded.LineEnding!.Value, TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, loaded.LineEnding);
         Assert.False(loaded.HasMixedLineEndings);
@@ -122,8 +122,8 @@ public class FileServiceTests : IDisposable
         var original = TextEncodings.Encode(EncodingTests.International + "\r\nשלום עולם\r\nمرحبا بالعالم\r\n", encoding);
         File.WriteAllBytes(path, original);
 
-        var loaded = await _files.LoadAsync(path);
-        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, loaded.LineEnding!.Value);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, loaded.LineEnding!.Value, TestContext.Current.CancellationToken);
 
         Assert.Equal(encoding, loaded.Encoding);
         Assert.Contains("👨‍👩‍👧‍👦", loaded.Text);
@@ -136,7 +136,7 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("mixed.txt");
         File.WriteAllText(path, "a\r\nb\r\nc\nd");
 
-        var loaded = await _files.LoadAsync(path);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(loaded.HasMixedLineEndings);
         Assert.Equal(LineEnding.CrLf, loaded.LineEnding);
@@ -148,8 +148,8 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("empty.txt");
         File.WriteAllBytes(path, []);
 
-        var loaded = await _files.LoadAsync(path);
-        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, LineEnding.CrLf);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        await _files.SaveAsync(path, loaded.Text, loaded.Encoding, LineEnding.CrLf, TestContext.Current.CancellationToken);
 
         Assert.Equal("", loaded.Text);
         Assert.Null(loaded.LineEnding);
@@ -163,8 +163,8 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("large.txt");
         var text = string.Join('\n', Enumerable.Range(0, 60_000).Select(i => $"línea {i} — 日本語 👍 texto de relleno para alcanzar varios megabytes"));
 
-        await _files.SaveAsync(path, text, TextEncodingId.Utf8, LineEnding.CrLf);
-        var loaded = await _files.LoadAsync(path);
+        await _files.SaveAsync(path, text, TextEncodingId.Utf8, LineEnding.CrLf, TestContext.Current.CancellationToken);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(new FileInfo(path).Length > 3_000_000);
         Assert.Equal(text, loaded.Text);
@@ -180,7 +180,7 @@ public class FileServiceTests : IDisposable
             stream.SetLength(FileLimits.MaxBytes + 1);
         }
 
-        await Assert.ThrowsAsync<FileTooLargeException>(() => _files.LoadAsync(path));
+        await Assert.ThrowsAsync<FileTooLargeException>(() => _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -189,22 +189,22 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("image.bin");
         File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47, 0x00, 0x01, 0x02, 0x00, 0x00, 0xFF]);
 
-        await Assert.ThrowsAsync<BinaryFileException>(() => _files.LoadAsync(path));
+        await Assert.ThrowsAsync<BinaryFileException>(() => _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken));
     }
 
     [Fact]
     public async Task Missing_file_and_missing_folder_fail_cleanly()
     {
-        await Assert.ThrowsAsync<FileNotFoundException>(() => _files.LoadAsync(_temp.File("nope.txt")));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => _files.LoadAsync(_temp.File("nope.txt"), cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<DirectoryNotFoundException>(
-            () => _files.SaveAsync(_temp.File(@"no\such\folder\a.txt"), "x", TextEncodingId.Utf8, LineEnding.Lf));
+            () => _files.SaveAsync(_temp.File(@"no\such\folder\a.txt"), "x", TextEncodingId.Utf8, LineEnding.Lf, TestContext.Current.CancellationToken));
         Assert.Null(_files.GetLength(_temp.File("nope.txt")));
     }
 
     [Fact]
     public async Task Invalid_path_is_reported_as_a_file_system_error()
     {
-        var ex = await Record.ExceptionAsync(() => _files.LoadAsync("C:\\bad\0name.txt"));
+        var ex = await Record.ExceptionAsync(() => _files.LoadAsync("C:\\bad\0name.txt", cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.NotNull(ex);
         Assert.True(FileService.IsFileSystemError(ex));
@@ -217,7 +217,7 @@ public class FileServiceTests : IDisposable
         File.WriteAllText(path, "original");
         File.SetAttributes(path, FileAttributes.ReadOnly);
 
-        await Assert.ThrowsAsync<ReadOnlyFileException>(() => _files.SaveAsync(path, "changed", TextEncodingId.Utf8, LineEnding.Lf));
+        await Assert.ThrowsAsync<ReadOnlyFileException>(() => _files.SaveAsync(path, "changed", TextEncodingId.Utf8, LineEnding.Lf, TestContext.Current.CancellationToken));
 
         Assert.Equal("original", File.ReadAllText(path));
         Assert.Single(Directory.GetFiles(_temp.Path));
@@ -231,7 +231,7 @@ public class FileServiceTests : IDisposable
 
         using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         {
-            var ex = await Record.ExceptionAsync(() => _files.SaveAsync(path, "changed", TextEncodingId.Utf8, LineEnding.Lf));
+            var ex = await Record.ExceptionAsync(() => _files.SaveAsync(path, "changed", TextEncodingId.Utf8, LineEnding.Lf, TestContext.Current.CancellationToken));
             Assert.True(ex is IOException or UnauthorizedAccessException);
         }
 
@@ -244,8 +244,8 @@ public class FileServiceTests : IDisposable
     {
         var path = _temp.File("note.md");
 
-        var first = await _files.SaveAsync(path, "uno", TextEncodingId.Utf8, LineEnding.Lf);
-        var second = await _files.SaveAsync(path, "uno\ndos", TextEncodingId.Utf8, LineEnding.CrLf);
+        var first = await _files.SaveAsync(path, "uno", TextEncodingId.Utf8, LineEnding.Lf, TestContext.Current.CancellationToken);
+        var second = await _files.SaveAsync(path, "uno\ndos", TextEncodingId.Utf8, LineEnding.CrLf, TestContext.Current.CancellationToken);
 
         Assert.Equal("uno\r\ndos", File.ReadAllText(path));
         Assert.Equal(3, first.Length);
@@ -260,9 +260,9 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("convert.txt");
         File.WriteAllBytes(path, TextEncodings.Encode("canción ñandú", TextEncodingId.Windows1252));
 
-        var loaded = await _files.LoadAsync(path);
-        await _files.SaveAsync(path, loaded.Text, TextEncodingId.Utf16Le, LineEnding.CrLf);
-        var reloaded = await _files.LoadAsync(path);
+        var loaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
+        await _files.SaveAsync(path, loaded.Text, TextEncodingId.Utf16Le, LineEnding.CrLf, TestContext.Current.CancellationToken);
+        var reloaded = await _files.LoadAsync(path, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(TextEncodingId.Windows1252, loaded.Encoding);
         Assert.Equal(TextEncodingId.Utf16Le, reloaded.Encoding);
@@ -275,7 +275,7 @@ public class FileServiceTests : IDisposable
         var path = _temp.File("forced.txt");
         File.WriteAllBytes(path, Encoding.UTF8.GetBytes("ñ"));
 
-        var asAnsi = await _files.LoadAsync(path, TextEncodingId.Windows1252);
+        var asAnsi = await _files.LoadAsync(path, TextEncodingId.Windows1252, TestContext.Current.CancellationToken);
 
         Assert.Equal("Ã±", asAnsi.Text);
     }

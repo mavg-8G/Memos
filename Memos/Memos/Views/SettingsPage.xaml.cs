@@ -21,15 +21,15 @@ public sealed partial class SettingsPage : UserControl
         _initialLanguage = viewModel.Settings.Language;
         InitializeComponent();
 
-        BindCombo(ThemeCombo, [AppTheme.System, AppTheme.Light, AppTheme.Dark], "Theme", () => Settings.Theme, v => Settings.Theme = v);
-        BindCombo(BackdropCombo, [BackdropKind.Mica, BackdropKind.MicaAlt, BackdropKind.Acrylic, BackdropKind.None], "Backdrop", () => Settings.Backdrop, v => Settings.Backdrop = v);
+        BindCombo(ThemeCombo, new[] { AppTheme.System, AppTheme.Light, AppTheme.Dark }, "Theme", () => Settings.Theme, v => Settings.Theme = v);
+        BindCombo(BackdropCombo, new[] { BackdropKind.Mica, BackdropKind.MicaAlt, BackdropKind.Acrylic, BackdropKind.None }, "Backdrop", () => Settings.Backdrop, v => Settings.Backdrop = v);
         BindCombo(EncodingCombo, TextEncodings.All, null, () => Settings.DefaultEncoding, v => Settings.DefaultEncoding = v, TextEncodings.GetDisplayName);
-        BindCombo(LineEndingCombo, [LineEnding.CrLf, LineEnding.Lf, LineEnding.Cr], "LineEnding", () => Settings.DefaultLineEnding, v => Settings.DefaultLineEnding = v);
-        BindCombo(ViewModeCombo, [MarkdownViewMode.Editor, MarkdownViewMode.Split, MarkdownViewMode.Preview], "ViewMode", () => Settings.MarkdownViewMode, v => Settings.MarkdownViewMode = v);
-        BindCombo(PreviewStyleCombo, [PreviewStyle.Default, PreviewStyle.Serif, PreviewStyle.Compact], "PreviewStyle", () => Settings.PreviewStyle, v => Settings.PreviewStyle = v);
-        BindCombo(SyntaxThemeCombo, [SyntaxTheme.Default, SyntaxTheme.Accent, SyntaxTheme.Monochrome], "SyntaxTheme", () => Settings.SyntaxTheme, v => Settings.SyntaxTheme = v);
-        BindCombo(StartupCombo, [DocumentKind.Text, DocumentKind.Markdown], "Startup", () => Settings.StartupDocument, v => Settings.StartupDocument = v);
-        BindCombo(LanguageCombo, ["", "es-ES", "en-US"], null, () => Settings.Language, v =>
+        BindCombo(LineEndingCombo, new[] { LineEnding.CrLf, LineEnding.Lf, LineEnding.Cr }, "LineEnding", () => Settings.DefaultLineEnding, v => Settings.DefaultLineEnding = v);
+        BindCombo(ViewModeCombo, new[] { MarkdownViewMode.Editor, MarkdownViewMode.Split, MarkdownViewMode.Preview }, "ViewMode", () => Settings.MarkdownViewMode, v => Settings.MarkdownViewMode = v);
+        BindCombo(PreviewStyleCombo, new[] { PreviewStyle.Default, PreviewStyle.Serif, PreviewStyle.Compact }, "PreviewStyle", () => Settings.PreviewStyle, v => Settings.PreviewStyle = v);
+        BindCombo(SyntaxThemeCombo, new[] { SyntaxTheme.Default, SyntaxTheme.Accent, SyntaxTheme.Monochrome }, "SyntaxTheme", () => Settings.SyntaxTheme, v => Settings.SyntaxTheme = v);
+        BindCombo(StartupCombo, new[] { DocumentKind.Text, DocumentKind.Markdown }, "Startup", () => Settings.StartupDocument, v => Settings.StartupDocument = v);
+        BindCombo(LanguageCombo, new[] { "", "es-ES", "en-US" }, null, () => Settings.Language, v =>
         {
             Settings.Language = v;
             RestartBar.IsOpen = v != _initialLanguage;

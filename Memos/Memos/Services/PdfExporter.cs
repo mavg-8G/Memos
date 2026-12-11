@@ -79,8 +79,9 @@ public sealed class NativePdfExporter(WindowContext context, ISettingsService se
         var pixels = await bitmap.GetPixelsAsync();
 
         using var stream = new InMemoryRandomAccessStream();
-        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, stream,
-            [new("ImageQuality", new BitmapTypedValue(0.9f, PropertyType.Single))]);
+        KeyValuePair<string, BitmapTypedValue>[] options =
+            [new("ImageQuality", new BitmapTypedValue(0.9f, PropertyType.Single))];
+        var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.JpegEncoderId, stream, options);
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
             (uint)bitmap.PixelWidth, (uint)bitmap.PixelHeight, 96 * Scale, 96 * Scale, pixels.ToArray());
         await encoder.FlushAsync();

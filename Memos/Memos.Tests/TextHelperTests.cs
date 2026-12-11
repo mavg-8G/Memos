@@ -167,7 +167,7 @@ public class TextStatisticsTests
     [InlineData("Привет мир שלום עולם مرحبا", 26, 5)]
     public void Counts_graphemes_and_words(string text, int characters, int words)
     {
-        var stats = TextStatistics.Compute(text);
+        var stats = TextStatistics.Compute(text, TestContext.Current.CancellationToken);
 
         Assert.Equal(characters, stats.Characters);
         Assert.Equal(words, stats.Words);

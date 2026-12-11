@@ -152,7 +152,7 @@ public class MarkdownPrintTests
     [Fact]
     public void The_preview_shows_the_front_matter_as_a_table()
     {
-        var analysis = new MarkdownService().Analyze("---\ntitle: Hola\n---\ntexto", new MarkdownRenderOptions(IncludeHtml: false, IncludeNative: true));
+        var analysis = new MarkdownService().Analyze("---\ntitle: Hola\n---\ntexto", new MarkdownRenderOptions(IncludeHtml: false, IncludeNative: true), TestContext.Current.CancellationToken);
 
         Assert.Empty(analysis.Blocks);
         Assert.Equal("Hola", analysis.FrontMatter!["title"]);

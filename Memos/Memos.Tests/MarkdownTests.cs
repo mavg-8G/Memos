@@ -76,7 +76,7 @@ public class MarkdownRenderingTests
     [Fact]
     public void All_six_heading_levels_appear_in_the_outline_with_their_lines()
     {
-        var analysis = _markdown.Analyze("# Uno\n\ntexto\n\n## Dos *con* `formato`\n###### Seis", new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze("# Uno\n\ntexto\n\n## Dos *con* `formato`\n###### Seis", new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal([(1, "Uno", 0), (2, "Dos con formato", 4), (6, "Seis", 5)],
             analysis.Headings.Select(h => (h.Level, h.Text, h.Line)));
@@ -86,7 +86,7 @@ public class MarkdownRenderingTests
     [Fact]
     public void Blocks_carry_their_source_line_for_scroll_sync()
     {
-        var analysis = _markdown.Analyze("# A\n\npárrafo\n\n- lista\n", new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze("# A\n\npárrafo\n\n- lista\n", new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal([0, 2, 4], analysis.Blocks.Select(b => b.StartLine));
         Assert.Equal("<section data-line=\"2\"><p>párrafo</p>\n</section>", HtmlDocumentBuilder.WrapBlock(analysis.Blocks[1]));
@@ -110,7 +110,7 @@ public class MarkdownRenderingTests
     public void Relative_urls_are_rebased_only_when_a_base_is_given()
     {
         const string source = "![a](img/a.png) [b](otro.md) [c](https://example.com) [d](#ancla)";
-        var rebased = _markdown.Analyze(source, new MarkdownRenderOptions(RelativeUrlBase: "https://memos-doc.example/")).Html();
+        var rebased = _markdown.Analyze(source, new MarkdownRenderOptions(RelativeUrlBase: "https://memos-doc.example/"), TestContext.Current.CancellationToken).Html();
 
         Assert.Contains("src=\"https://memos-doc.example/img/a.png\"", rebased);
         Assert.Contains("href=\"https://memos-doc.example/otro.md\"", rebased);
@@ -184,7 +184,7 @@ public class MarkdownSecurityTests
     [Fact]
     public void Exported_page_forbids_scripts_and_escapes_the_title()
     {
-        var analysis = _markdown.Analyze("# Hola\n\n<script>alert(1)</script>", new MarkdownRenderOptions());
+        var analysis = _markdown.Analyze("# Hola\n\n<script>alert(1)</script>", new MarkdownRenderOptions(), TestContext.Current.CancellationToken);
         var page = HtmlDocumentBuilder.BuildPage("<Título> & \"más\"", HtmlDocumentBuilder.WrapBlocks(analysis.Blocks), new HtmlPageOptions());
 
         Assert.StartsWith("<!DOCTYPE html>", page);
@@ -248,7 +248,7 @@ public class MarkdownSyntaxRunTests
     [Fact]
     public void Runs_are_skipped_unless_requested()
     {
-        Assert.Empty(_markdown.Analyze("# x", new MarkdownRenderOptions()).Runs);
+        Assert.Empty(_markdown.Analyze("# x", new MarkdownRenderOptions(), TestContext.Current.CancellationToken).Runs);
     }
 
     [Fact]
@@ -357,7 +357,7 @@ public class MarkdownFormattingTests
     public void Table_template_is_valid_markdown_with_the_requested_size()
     {
         var table = Apply("", MarkdownFormatting.InsertTable("", 0, 0, rows: 2, columns: 3, "Col"));
-        var html = new MarkdownService().Analyze(table, new MarkdownRenderOptions()).Html();
+        var html = new MarkdownService().Analyze(table, new MarkdownRenderOptions(), TestContext.Current.CancellationToken).Html();
 
         Assert.Equal("| Col 1 | Col 2 | Col 3 |\n| --- | --- | --- |\n|     |     |     |\n|     |     |     |\n", table);
         Assert.Equal(3, html.Split("<th>").Length - 1);

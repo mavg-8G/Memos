@@ -42,7 +42,7 @@ public class MarkdownEngineTests
         // A paragraph far bigger than the render buffer makes it grow in the middle of a block.
         var text = SampleMarkdown.Build(30) + string.Join(' ', Enumerable.Repeat("palabra *larga*", 2000)) + "\n\n    código indentado\n";
 
-        var blocks = _markdown.Analyze(text, new MarkdownRenderOptions(CodeHighlighting: false)).Html();
+        var blocks = _markdown.Analyze(text, new MarkdownRenderOptions(CodeHighlighting: false), TestContext.Current.CancellationToken).Html();
 
         Assert.Equal(Markdown.ToHtml(text, MarkdownService.Pipeline), blocks);
     }
@@ -53,8 +53,8 @@ public class MarkdownEngineTests
         var text = "---\ntitle: t\n---\n" + SampleMarkdown.Build(10);
         var options = new MarkdownRenderOptions(CodeHighlighting: true, RelativeUrlBase: "https://memos-doc.example/", IncludeSyntaxRuns: true);
 
-        var first = _markdown.Analyze(text, options);
-        var second = _markdown.Analyze(text, options);
+        var first = _markdown.Analyze(text, options, TestContext.Current.CancellationToken);
+        var second = _markdown.Analyze(text, options, TestContext.Current.CancellationToken);
 
         Assert.Equal(first.Blocks, second.Blocks);
         Assert.Equal(first.Headings, second.Headings);
@@ -66,7 +66,7 @@ public class MarkdownEngineTests
     public void Text_after_a_neutralised_autolink_is_still_analysed()
     {
         const string text = "a <javascript:alert(1)> b <https://ok.example> c **d**";
-        var analysis = _markdown.Analyze(text, new MarkdownRenderOptions(IncludeSyntaxRuns: true));
+        var analysis = _markdown.Analyze(text, new MarkdownRenderOptions(IncludeSyntaxRuns: true), TestContext.Current.CancellationToken);
         var html = analysis.Html();
 
         Assert.DoesNotContain("href=\"javascript", html);
@@ -90,7 +90,7 @@ public class MarkdownEngineTests
     public void Runs_of_a_long_document_are_adjacent_or_apart_but_never_overlap()
     {
         var text = SampleMarkdown.Build(200);
-        var runs = _markdown.Analyze(text, new MarkdownRenderOptions(IncludeSyntaxRuns: true)).Runs;
+        var runs = _markdown.Analyze(text, new MarkdownRenderOptions(IncludeSyntaxRuns: true), TestContext.Current.CancellationToken).Runs;
 
         Assert.NotEmpty(runs);
         Assert.All(runs, r => Assert.True(r.Length > 0 && r.End <= text.Length));
@@ -117,8 +117,8 @@ public class MarkdownEngineTests
         var text = SampleMarkdown.Build(150);
         var highlighted = new MarkdownRenderOptions(CodeHighlighting: true);
         var plain = new MarkdownRenderOptions(CodeHighlighting: false);
-        _markdown.Analyze(text, highlighted);
-        _markdown.Analyze(text, plain);
+        _markdown.Analyze(text, highlighted, TestContext.Current.CancellationToken);
+        _markdown.Analyze(text, plain, TestContext.Current.CancellationToken);
 
         var withHighlighting = Allocated(() => _markdown.Analyze(text, highlighted));
         var without = Allocated(() => _markdown.Analyze(text, plain));
@@ -133,7 +133,7 @@ public class MarkdownEngineTests
         var options = new MarkdownRenderOptions(CodeHighlighting: true, IncludeSyntaxRuns: true);
         var small = SampleMarkdown.Build(100);
         var large = SampleMarkdown.Build(800);
-        _markdown.Analyze(large, options);
+        _markdown.Analyze(large, options, TestContext.Current.CancellationToken);
 
         var smallCost = Allocated(() => _markdown.Analyze(small, options));
         var largeCost = Allocated(() => _markdown.Analyze(large, options));

@@ -58,7 +58,7 @@ public class SearchServiceTests
     [Fact]
     public void Invalid_regex_is_reported_instead_of_crashing()
     {
-        var ex = Assert.Throws<SearchQueryException>(() => _search.FindAll("abc", "(", new SearchOptions(UseRegex: true)));
+        var ex = Assert.Throws<SearchQueryException>(() => _search.FindAll("abc", "(", new SearchOptions(UseRegex: true), TestContext.Current.CancellationToken));
 
         Assert.False(ex.TimedOut);
     }
@@ -68,7 +68,7 @@ public class SearchServiceTests
     {
         var text = new string('a', 1000);
 
-        Assert.Equal(10, _search.FindAll(text, "a", new SearchOptions(), default, maxMatches: 10).Count);
+        Assert.Equal(10, _search.FindAll(text, "a", new SearchOptions(), TestContext.Current.CancellationToken, maxMatches: 10).Count);
         Assert.Throws<OperationCanceledException>(() => _search.FindAll(text, "a", new SearchOptions(), new CancellationToken(canceled: true)));
     }
 
@@ -93,9 +93,9 @@ public class SearchServiceTests
     [Fact]
     public void Replace_all_counts_replacements_and_supports_escapes_in_regex_mode()
     {
-        var (plain, plainCount) = _search.ReplaceAll("a-b-c", "-", "+", new SearchOptions());
-        var (lines, lineCount) = _search.ReplaceAll("a;b;c", ";", "\\n", new SearchOptions(UseRegex: true));
-        var (same, noneCount) = _search.ReplaceAll("abc", "z", "y", new SearchOptions());
+        var (plain, plainCount) = _search.ReplaceAll("a-b-c", "-", "+", new SearchOptions(), TestContext.Current.CancellationToken);
+        var (lines, lineCount) = _search.ReplaceAll("a;b;c", ";", "\\n", new SearchOptions(UseRegex: true), TestContext.Current.CancellationToken);
+        var (same, noneCount) = _search.ReplaceAll("abc", "z", "y", new SearchOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal(("a+b+c", 2), (plain, plainCount));
         Assert.Equal(("a\nb\nc", 2), (lines, lineCount));
@@ -105,7 +105,7 @@ public class SearchServiceTests
     [Fact]
     public void Replace_all_keeps_supplementary_characters_intact()
     {
-        var (text, count) = _search.ReplaceAll("😀 y 😀", "😀", "𝄞", new SearchOptions());
+        var (text, count) = _search.ReplaceAll("😀 y 😀", "😀", "𝄞", new SearchOptions(), TestContext.Current.CancellationToken);
 
         Assert.Equal(("𝄞 y 𝄞", 2), (text, count));
     }
