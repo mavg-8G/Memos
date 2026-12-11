@@ -164,10 +164,30 @@ public sealed partial class MemosApp : IDisposable
     public AutomationElement? TryFindByName(string name, ControlType? type = null) =>
         Window.FindFirst(TreeScope.Descendants, NameCondition(name, type));
 
-    /// <summary>Flyouts and menus live in their own popup windows, so they are searched process-wide.</summary>
-    public AutomationElement FindInPopups(string name, ControlType? type = null) =>
-        WaitFor(() => AutomationElement.RootElement.FindFirst(TreeScope.Descendants, new AndCondition(
-            new PropertyCondition(AutomationElement.ProcessIdProperty, _process.Id), NameCondition(name, type))), $"the popup item '{name}'");
+    /// <summary>WinUI can expose flyouts under the main window or under separate popup windows.</summary>
+    private AutomationElement FindMenuItemInPopups(string name, TimeSpan? timeout)
+    {
+        var item = NameCondition(name, ControlType.MenuItem);
+        var process = new PropertyCondition(AutomationElement.ProcessIdProperty, _process.Id);
+
+        return WaitFor(() =>
+        {
+            if (Window.FindFirst(TreeScope.Descendants, item) is { } inMainWindow)
+            {
+                return inMainWindow;
+            }
+
+            foreach (AutomationElement window in AutomationElement.RootElement.FindAll(TreeScope.Children, process))
+            {
+                if (!window.Equals(Window) && window.FindFirst(TreeScope.Descendants, item) is { } inPopup)
+                {
+                    return inPopup;
+                }
+            }
+
+            return null;
+        }, $"the popup item '{name}'", timeout);
+    }
 
     public string[] TabNames() => Window
         .FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.TabItem))
@@ -215,11 +235,54 @@ public sealed partial class MemosApp : IDisposable
     /// <summary>Opens a menu of the menu bar and walks down to an item, e.g. Menu("Edit", "Lines", "Duplicate line").</summary>
     public void Menu(params string[] path)
     {
-        Invoke(FindByName(path[0], ControlType.MenuItem));
-        foreach (var item in path.Skip(1))
+        AutomationElement command;
+        try
         {
-            Invoke(FindInPopups(item, ControlType.MenuItem));
+            command = OpenMenuPath(path, TimeSpan.FromSeconds(2));
         }
+        catch (Exception ex) when (ex is TimeoutException or ElementNotAvailableException)
+        {
+            // A flyout can close while WinUI is moving focus. Reopen the path before invoking the command.
+            var menu = FindByName(path[0], ControlType.MenuItem);
+            if (menu.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var pattern))
+            {
+                var expand = (ExpandCollapsePattern)pattern;
+                if (expand.Current.ExpandCollapseState == ExpandCollapseState.Expanded)
+                {
+                    expand.Collapse();
+                    Eventually(() => expand.Current.ExpandCollapseState == ExpandCollapseState.Collapsed,
+                        $"the menu '{path[0]}' to close");
+                }
+            }
+
+            command = OpenMenuPath(path, null);
+        }
+
+        Invoke(command);
+    }
+
+    private AutomationElement OpenMenuPath(string[] path, TimeSpan? popupTimeout)
+    {
+        var current = FindByName(path[0], ControlType.MenuItem);
+        foreach (var name in path.Skip(1))
+        {
+            if (current.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var pattern))
+            {
+                var expand = (ExpandCollapsePattern)pattern;
+                if (expand.Current.ExpandCollapseState != ExpandCollapseState.Expanded)
+                {
+                    expand.Expand();
+                }
+            }
+            else
+            {
+                Invoke(current);
+            }
+
+            current = FindMenuItemInPopups(name, popupTimeout);
+        }
+
+        return current;
     }
 
     public void SelectTab(string name) => Invoke(FindByName(name, ControlType.TabItem));
@@ -260,9 +323,15 @@ public sealed partial class MemosApp : IDisposable
     public void Type(string text)
     {
         FocusEditor();
-        foreach (var c in text)
+        var target = InputWindow();
+        for (var index = 0; index < text.Length; index++)
         {
-            PostMessageW(InputWindow(), 0x0102 /* WM_CHAR */, c, 1);
+            PostMessageW(target, 0x0102 /* WM_CHAR */, text[index], 1);
+            // Post both UTF-16 code units before pausing between characters.
+            if (index + 1 < text.Length && char.IsSurrogatePair(text, index))
+            {
+                PostMessageW(target, 0x0102 /* WM_CHAR */, text[++index], 1);
+            }
             Thread.Sleep(40);
         }
     }

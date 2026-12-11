@@ -13,9 +13,19 @@ public class WindowTests
     private const int VkEnter = 0x0D;
     private const int VkTab = 0x09;
 
-    private static void WaitForText(MemosApp app, string automationId, string expected) =>
-        MemosApp.Eventually(() => app.TryFind(automationId)?.Current.Name == expected,
-            $"'{automationId}' to show \"{expected}\" (it shows \"{app.TryFind(automationId)?.Current.Name}\")");
+    private static void WaitForText(MemosApp app, string automationId, string expected)
+    {
+        string? actual = null;
+        try
+        {
+            MemosApp.Eventually(() => (actual = app.TryFind(automationId)?.Current.Name) == expected,
+                $"'{automationId}' to show \"{expected}\"");
+        }
+        catch (TimeoutException ex)
+        {
+            throw new TimeoutException($"{ex.Message} Last value: \"{actual}\".", ex);
+        }
+    }
 
     [Fact]
     public void Starts_with_one_blank_tab_in_insert_mode()
@@ -33,13 +43,17 @@ public class WindowTests
     public void Typing_updates_the_status_bar_and_tab_and_enter_work()
     {
         using var app = MemosApp.Launch();
+        WaitForText(app, "CharactersText", "0 characters");
 
         app.Type("año 👍");
         WaitForText(app, "CharactersText", "5 characters");
         WaitForText(app, "WordsText", "1 words");
+        WaitForText(app, "PositionButton", "Ln 1, Col 6");
 
         app.Press(VkEnter);
+        WaitForText(app, "PositionButton", "Ln 2, Col 1");
         app.Press(VkTab);
+        WaitForText(app, "PositionButton", "Ln 2, Col 5");
         app.Type("x");
 
         // Tab inserts spaces up to the next stop (4 by default) and the caret ends after the x.
@@ -96,8 +110,22 @@ public class WindowTests
         app.Menu("File", "Save");
 
         var path = app.Doc("guardar.txt");
-        MemosApp.Eventually(() => File.ReadAllText(path, Encoding.UTF8) == "ñ¿ uno\r\ndos", "the file to be saved");
-        Assert.Equal(Encoding.UTF8.GetBytes("ñ¿ uno\r\ndos"), File.ReadAllBytes(path));
+        var expected = Encoding.UTF8.GetBytes("ñ¿ uno\r\ndos");
+        MemosApp.Eventually(() =>
+        {
+            try
+            {
+                using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+                using var bytes = new MemoryStream();
+                file.CopyTo(bytes);
+                return expected.AsSpan().SequenceEqual(bytes.ToArray());
+            }
+            catch (IOException ex) when (ex is FileNotFoundException || (ex.HResult & 0xFFFF) == 32)
+            {
+                // The app may be replacing the file while the test checks it.
+                return false;
+            }
+        }, "the file to contain the expected UTF-8 bytes and CRLF line ending");
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!));
     }
 
